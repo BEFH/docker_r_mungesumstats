@@ -1,0 +1,68 @@
+name: Update MungeSumstats
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-mungesumstats
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check Bioconda for a newer version
+        id: version
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+          from pathlib import Path
+
+          url = "https://api.anaconda.org/package/bioconda/bioconductor-mungesumstats"
+          with urllib.request.urlopen(url, timeout=60) as response:
+              latest = json.load(response)["latest_version"]
+          if not isinstance(latest, str) or not re.fullmatch(r"\d+(?:\.\d+)+", latest):
+              raise ValueError(f"Unexpected Bioconda version: {latest!r}")
+          path = Path("R.yaml")
+          text = path.read_text()
+          matches = list(re.finditer(r"(?m)^(  - bioconductor-mungesumstats=)(\d+(?:\.\d+)+)$", text))
+          if len(matches) != 1:
+              raise ValueError("Expected exactly one pinned MungeSumstats dependency")
+          match = matches[0]
+          current = match.group(2)
+          newer = tuple(map(int, latest.split("."))) > tuple(map(int, current.split(".")))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={latest}", file=output)
+              print(f"newer={str(newer).lower()}", file=output)
+          if newer:
+              path.write_text(text[:match.start(2)] + latest + text[match.end(2):])
+          print(f"Current: {current}; Bioconda: {latest}; update: {newer}")
+          PY
+
+      - name: Build and validate the updated image
+        if: steps.version.outputs.newer == 'true'
+        run: docker build --pull --no-cache -t mungesumstats-update .
+
+      - name: Create update pull request
+        if: steps.version.outputs.newer == 'true'
+        uses: peter-evans/create-pull-request@v8.1.3
+        with:
+          branch: automation/update-mungesumstats
+          delete-branch: true
+          commit-message: Update MungeSumstats to ${{ steps.version.outputs.version }}
+          title: Update MungeSumstats to ${{ steps.version.outputs.version }}
+          body: |
+            Updates MungeSumstats to Bioconda version ${{ steps.version.outputs.version }}.
+            The image was rebuilt with the latest compatible R and other packages.
