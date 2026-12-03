@@ -19,7 +19,7 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       created: ${{ steps.release.outputs.created }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
