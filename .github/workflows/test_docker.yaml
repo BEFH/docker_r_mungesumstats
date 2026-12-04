@@ -17,10 +17,14 @@ concurrency:
 
 jobs:
   build:
+    name: Build dbSNP ${{ matrix.dbsnp }}
+    strategy:
+      matrix:
+        dbsnp: [144, 155]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
       - name: Build Docker image
-        run: docker build --pull --no-cache -t mungesumstats-test .
+        run: docker build --pull --no-cache --build-arg DBSNP_VERSION=${{ matrix.dbsnp }} -t mungesumstats-dbsnp${{ matrix.dbsnp }}-test .
