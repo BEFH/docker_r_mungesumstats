@@ -28,3 +28,20 @@ jobs:
 
       - name: Build Docker image
         run: docker build --pull --no-cache --build-arg DBSNP_VERSION=${{ matrix.dbsnp }} -t mungesumstats-dbsnp${{ matrix.dbsnp }}-test .
+
+      - name: Report image sizes
+        shell: bash
+        run: |
+          image="mungesumstats-dbsnp${{ matrix.dbsnp }}-test"
+          uncompressed_bytes=$(docker image inspect "$image" --format '{{.Size}}')
+          compressed_bytes=$(docker image save "$image" | gzip -1 | wc -c)
+          uncompressed_mib=$(awk -v bytes="$uncompressed_bytes" 'BEGIN { printf "%.1f", bytes / 1024 / 1024 }')
+          compressed_mib=$(awk -v bytes="$compressed_bytes" 'BEGIN { printf "%.1f", bytes / 1024 / 1024 }')
+          {
+            echo "### dbSNP ${{ matrix.dbsnp }} image sizes"
+            echo
+            echo "| Measurement | Size |"
+            echo "| --- | ---: |"
+            echo "| Uncompressed image | ${uncompressed_mib} MiB |"
+            echo "| Compressed archive (estimated transfer size) | ${compressed_mib} MiB |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
