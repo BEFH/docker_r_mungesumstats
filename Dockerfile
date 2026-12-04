@@ -5,8 +5,7 @@ RUN micromamba install -y -n base -f /tmp/env.yaml && \
 ARG MAMBA_DOCKERFILE_ACTIVATE=1
 ARG DBSNP_VERSION=155
 RUN case "$DBSNP_VERSION" in \
-        144) builds=GRCh37 ;; \
-        155) builds="GRCh37 GRCh38" ;; \
+        144|155) builds="GRCh37 GRCh38" ;; \
         *) echo "Unsupported DBSNP_VERSION: $DBSNP_VERSION" >&2; exit 1 ;; \
     esac && \
     for build in $builds; do \
